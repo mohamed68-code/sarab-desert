@@ -78,6 +78,8 @@
     '',
     'void main(){',
     '  vec2 uv = (gl_FragCoord.xy - 0.5*uRes)/uRes.y;',
+    '  float aspect = uRes.x/uRes.y;',
+    '  if (aspect < 1.0) uv.x *= mix(1.0, 1.0/aspect, 0.9);',
     '',
     '  float shimAmt = 1.0 - smoothstep(0.0, 0.30, uv.y);',
     '  uv.x += (vnoise(vec2(uv.y*46.0, uTime*1.5)) - 0.5) * 0.0032 * shimAmt;',
@@ -103,15 +105,27 @@
     '  float dLayer = fbm3(vec2(uv.x*2.2 + uTime*0.06, uv.y*7.0 - uTime*0.03));',
     '  sky += vec3(1.0,0.72,0.45) * dLayer * 0.10 * (1.0 - smoothstep(0.0, 0.45, abs(uv.y+0.02)));',
     '',
-    '  float t = 0.08; bool hit = false; vec3 p = ro;',
+    '  float t = 0.08; float tPrev = t; bool hit = false; vec3 p = ro;',
     '  for(int i=0;i<160;i++){',
     '    if(float(i) >= uSteps) break;',
     '    p = ro + rd*t;',
     '    float d = p.y - tLQ(p.xz);',
     '    if(d < 0.012 + 0.0016*t){ hit = true; break; }',
+    '    tPrev = t;',
     '    t += max(d*0.55, 0.12);',
     '    if(t > 240.0) break;',
     '    if(rd.y > 0.03 && t > 90.0) break;',
+    '  }',
+    '',
+    '  if(hit){',
+    '    float lo = tPrev, hi = t;',
+    '    for(int j=0;j<4;j++){',
+    '      float mid = 0.5*(lo+hi);',
+    '      vec3 pm = ro + rd*mid;',
+    '      if(pm.y - tHQ(pm.xz) < 0.0){ hi = mid; } else { lo = mid; }',
+    '    }',
+    '    t = 0.5*(lo+hi);',
+    '    p = ro + rd*t;',
     '  }',
     '',
     '  vec3 col;',
@@ -196,10 +210,10 @@
   /* ---------- الجودة ---------- */
   var q = {
     scale: isSmall ? 0.62 : 0.9,
-    min: 0.55,
+    min: 0.40,
     max: isSmall ? 0.8 : 1.0,
     steps: isSmall ? 52 : 96,
-    minSteps: 22,
+    minSteps: 16,
     maxSteps: isSmall ? 64 : 120
   };
   var frozen = false;
@@ -326,7 +340,7 @@
   function adapt() {
     var st = stats();
     var changed = false;
-    if (st.avg > 38 && q.scale <= q.min + 0.001 && q.steps <= q.minSteps + 1 && !frozen) {
+    if (st.avg > 40 && q.scale <= q.min + 0.001 && q.steps <= q.minSteps + 1 && !frozen) {
       // الجهاز أبطأ من أن يحمل الحركة: نثبّت المشهد ونعيد رسمه عند التمرير فقط
       frozen = true;
       cancelAnimationFrame(rafId);
