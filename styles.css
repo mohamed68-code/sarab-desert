@@ -32,6 +32,13 @@ canvas{display:block}
 }
 html.no-gl #gl,html.no-gl #sand{display:none}
 html.no-gl .poster{display:block;z-index:0}
+html.no-gl .hud{display:none}
+.gl-note{display:none}
+html.no-gl .gl-note{
+  display:block;margin:14px 0 0;padding:10px 14px;border-radius:10px;
+  border:1px solid rgba(233,169,79,.35);background:rgba(233,169,79,.09);
+  color:#f0dcb8;font-size:13.5px;line-height:1.8;max-width:56ch;
+}
 
 /* loader */
 .loader{
