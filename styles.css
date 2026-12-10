@@ -79,8 +79,8 @@ main{position:relative;z-index:2}
 
 .kicker{font-size:12px;color:var(--gold);letter-spacing:.02em}
 .brandmark{
-  font-family:"Amiri",serif;font-size:clamp(44px,8.6vw,92px);line-height:1.12;margin:10px 0 0;letter-spacing:0;
-  background:linear-gradient(178deg,#fff4de 6%,var(--gold-2) 34%,var(--gold) 66%,#9a6320 100%);
+  font-family:"Amiri",serif;font-size:clamp(44px,8.6vw,92px);line-height:1.22;margin:10px 0 0;letter-spacing:0;word-spacing:0;
+  background:linear-gradient(176deg,#fff8ea 4%,#f7dda8 40%,#eab86e 74%,#d99a4a 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
 
 }
