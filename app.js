@@ -45,6 +45,7 @@
     'uniform float uScroll;',
     'uniform vec2 uMouse;',
     'uniform float uSteps;',
+    'uniform float uStepK;',
     '',
     'const vec3 SUN0 = vec3(-0.5000, 0.1550, 0.8520);',
     '',
@@ -125,7 +126,7 @@
     '    float d = p.y - tLQ(p.xz);',
     '    if(d < 0.009 + 0.0012*t){ hit = true; break; }',
     '    tPrev = t;',
-    '    t += clamp(d*0.42, 0.035, 0.45 + t*0.006);',
+    '    t += clamp(d*0.42, 0.035, 0.45 + t*0.006) * uStepK;',
     '    if(t > 240.0) break;',
     '    if(rd.y > 0.03 && t > 90.0) break;',
     '  }',
@@ -230,7 +231,8 @@
     time: gl.getUniformLocation(prog, 'uTime'),
     scroll: gl.getUniformLocation(prog, 'uScroll'),
     mouse: gl.getUniformLocation(prog, 'uMouse'),
-    steps: gl.getUniformLocation(prog, 'uSteps')
+    steps: gl.getUniformLocation(prog, 'uSteps'),
+    stepK: gl.getUniformLocation(prog, 'uStepK')
   };
 
   /* ---------- الجودة ---------- */
@@ -254,6 +256,7 @@
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(U.res, canvas.width, canvas.height);
     gl.uniform1f(U.steps, q.steps);
+    gl.uniform1f(U.stepK, Math.min(3.2, (isSmall ? 72 : 96) / q.steps));
   }
   resize();
 
