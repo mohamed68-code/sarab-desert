@@ -352,28 +352,47 @@
 
   /* ---------- الحلقة ---------- */
   var last = performance.now();
-  var frames = 0, acc = 0, samples = [], fpsShown = 0, adjustAt = 0;
+  var frames = 0, acc = 0, samples = [], adjustAt = 0;
   var started = false;
 
   function stats() {
-    if (!samples.length) return { avg: 16, p95: 16 };
+    if (!samples.length) return null;
     var s = samples.slice().sort(function (a, b) { return a - b; });
     var sum = 0;
     for (var i = 0; i < s.length; i++) sum += s[i];
     return { avg: sum / s.length, p95: s[Math.floor(s.length * 0.95)] };
   }
 
-  function adapt() {
+  function publish() {
     var st = stats();
-    var changed = false;
-    if (st.avg > 40 && q.scale <= q.min + 0.001 && q.steps <= q.minSteps + 1 && !frozen) {
+    var avg = st ? st.avg : 0;
+    var fps = avg > 0 ? 1000 / avg : 0;
+    window.__sarab = {
+      avgMs: +avg.toFixed(2), fps: +fps.toFixed(1), p95: st ? +st.p95.toFixed(2) : 0,
+      scale: +q.scale.toFixed(2), steps: q.steps, frames: frames, frozen: frozen
+    };
+    if (hudFps) hudFps.textContent = fps ? Math.round(fps) + ' fps' : '— fps';
+    if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
+  }
+
+  function adapt(now) {
+    var st = stats();
+    if (!st) return;
+    if (st.avg > 40 && q.scale <= q.min + 0.001 && q.steps <= q.minSteps + 1) {
       // الجهاز أبطأ من أن يحمل الحركة: نثبّت المشهد ونعيد رسمه عند التمرير فقط
       frozen = true;
       cancelAnimationFrame(rafId);
       if (hudFps) hudFps.textContent = 'وضع ثابت';
+      if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
+      publish();
       return;
     }
-    if (st.avg > 26 && q.scale > q.min) {
+    var changed = false;
+    if (st.avg > 55) {
+      q.scale = Math.max(q.min, q.scale * 0.68);
+      q.steps = Math.max(q.minSteps, q.steps - 20);
+      changed = true;
+    } else if (st.avg > 28) {
       q.scale = Math.max(q.min, q.scale * 0.82);
       q.steps = Math.max(q.minSteps, q.steps - 8);
       changed = true;
@@ -383,44 +402,37 @@
       changed = true;
     }
     if (changed) { resize(); samples.length = 0; }
+    adjustAt = now;
   }
-
-  window.__sarab = { avgMs: 0, fps: 0, p95: 0, scale: q.scale, steps: q.steps, frames: 0, adaptive: !reduce };
 
   var rafId = 0;
   function frame(now) {
     rafId = requestAnimationFrame(frame);
-    var dt = Math.min(120, now - last);
+    var dt = now - last;
     last = now;
 
-    if (dt > 0 && dt < 100) {
+    if (dt > 0 && dt < 900) {
       frames++; acc += dt; samples.push(dt);
-      if (samples.length > 90) samples.shift();
-      if (frames % 30 === 0 && frames > 45 && now - adjustAt > 900) { adjustAt = now; adapt(); }
+      if (samples.length > 60) samples.shift();
     }
 
-    state.time += dt / 1000;
-    var k = 1 - Math.exp(-dt / 220);
+    state.time += Math.min(dt, 120) / 1000;
+    var k = 1 - Math.exp(-Math.min(dt, 120) / 220);
     state.scroll += (state.scrollTarget - state.scroll) * k;
-    state.mx += (state.mxT - state.mx) * (1 - Math.exp(-dt / 140));
-    state.my += (state.myT - state.my) * (1 - Math.exp(-dt / 140));
+    state.mx += (state.mxT - state.mx) * (1 - Math.exp(-Math.min(dt, 120) / 140));
+    state.my += (state.myT - state.my) * (1 - Math.exp(-Math.min(dt, 120) / 140));
 
     gl.uniform1f(U.time, state.time);
     gl.uniform1f(U.scroll, state.scroll);
     gl.uniform2f(U.mouse, state.mx, state.my);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    drawSand(dt / 1000);
+    drawSand(Math.min(dt, 120) / 1000);
 
     if (!started) { started = true; ready(); }
 
-    if (frames % 30 === 0) {
-      var st = stats();
-      var fps = st.avg > 0 ? 1000 / st.avg : 0;
-      window.__sarab = { avgMs: +st.avg.toFixed(2), fps: +fps.toFixed(1), p95: +st.p95.toFixed(2), scale: +q.scale.toFixed(2), steps: q.steps, frames: frames };
-      if (hudFps) hudFps.textContent = Math.round(fps) + ' fps';
-      if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
-    }
+    if (frames > 4 && now - adjustAt > 500 && frames % 6 === 0) adapt(now);
+    if (frames % 12 === 0) publish();
   }
 
   function staticFrame() {
@@ -432,7 +444,8 @@
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!started) { started = true; ready(); }
     if (hudFps) hudFps.textContent = 'وضع ثابت';
-    if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '%';
+    if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
+    publish();
   }
 
   window.addEventListener('resize', function () {
@@ -485,7 +498,13 @@
       gl.finish();
       return (performance.now() - t0) / n;
     },
-    info: function () { return { w: canvas.width, h: canvas.height, scale: q.scale, steps: q.steps }; }
+    info: function () { return { w: canvas.width, h: canvas.height, scale: q.scale, steps: q.steps }; },
+    force: function (sc, st) {
+      if (typeof sc === 'number') q.scale = sc;
+      if (typeof st === 'number') q.steps = st;
+      resize(); samples.length = 0; adjustAt = performance.now() + 1e6;
+      return this.info();
+    }
   };
 
   if (reduce) {
