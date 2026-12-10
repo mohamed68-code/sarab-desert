@@ -102,7 +102,7 @@
     '  float groundY = tLQ(vec2(uMouse.x*2.2, travel)) * 0.85;',
     '  float back = narrow * 7.5;',
     '  vec3 ro = vec3(uMouse.x*2.2, groundY + 9.0 + back + sin(uScroll*3.14159)*1.2, travel - back*0.6);',
-    '  vec3 fwd = normalize(vec3(uMouse.x*0.22 - 0.41*narrow, -0.115 - 0.215*narrow + uMouse.y*0.06, 1.0));',
+    '  vec3 fwd = normalize(vec3(uMouse.x*0.22 - 0.41*narrow, -0.115 - 0.095*narrow + uMouse.y*0.06, 1.0));',
     '  vec3 right = normalize(cross(vec3(0.0,1.0,0.0), fwd));',
     '  vec3 up = cross(fwd, right);',
     '  vec3 rd = normalize(fwd + uv.x*right*1.45 + uv.y*up*1.45);',
