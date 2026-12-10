@@ -72,13 +72,14 @@ body.is-ready .loader{opacity:0;visibility:hidden}
 /* panels */
 main{position:relative;z-index:2}
 .panel{min-height:100svh;display:flex;align-items:flex-end;padding:22svh clamp(18px,4vw,48px) clamp(34px,8vh,86px)}
-.panel--hero{align-items:center;padding-top:24svh}
-.panel__in{width:min(1120px,100%);margin-inline:auto}
+.panel--hero{align-items:center;padding-top:24svh;position:relative}
+.panel--hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(11,7,5,.94) 0%,rgba(11,7,5,.74) 32%,rgba(11,7,5,.12) 62%,rgba(11,7,5,0) 100%)}
+.panel__in{width:min(1120px,100%);margin-inline:auto;position:relative;z-index:1}
 .panel--hero .panel__in{max-width:min(820px,100%);margin-inline:0 auto}
 
 .kicker{font-size:12px;color:var(--gold);letter-spacing:.02em}
 .brandmark{
-  font-family:"Amiri",serif;font-size:clamp(58px,13.5vw,152px);line-height:1.02;margin:10px 0 0;letter-spacing:0;
+  font-family:"Amiri",serif;font-size:clamp(50px,10.5vw,110px);line-height:1.05;margin:10px 0 0;letter-spacing:0;
   background:linear-gradient(178deg,#fff4de 6%,var(--gold-2) 34%,var(--gold) 66%,#9a6320 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 26px 60px rgba(233,169,79,.28));
