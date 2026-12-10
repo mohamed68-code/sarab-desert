@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سَرَاب — مشهد صحراوي مرسوم بالشيدر</title>
+<meta name="description" content="سَرَاب: مشهد صحراوي كامل يُرسَم بالشيدر في المتصفح. كثبان من ضجيج رياضي، شمس منخفضة، غبار وضوء، وتمرير يطير بالكاميرا. عرض تصميم مبني بالذكاء الاصطناعي.">
+<meta name="theme-color" content="#120a06">
+<link rel="stylesheet" href="fonts.css?v=1">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body class="is-loading">
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="sand" aria-hidden="true"></canvas>
+<div class="poster" aria-hidden="true"></div>
+
+<div class="loader" id="loader">
+  <div class="loader__brand">سَرَاب</div>
+  <div class="loader__bar"><i></i></div>
+  <p class="loader__note" id="loaderNote">يُبنى المشهد…</p>
+</div>
+
+<header class="hdr">
+  <a class="hdr__brand" href="#top">
+    <span class="ar">سَرَاب</span>
+    <span class="en" dir="ltr">SARAB</span>
+  </a>
+  <span class="chip">عرض تصميم · <span dir="ltr">AI demo</span></span>
+</header>
+
+<div class="rail" aria-hidden="true"><i id="rail"></i></div>
+<div class="hud" id="hud" aria-hidden="true">
+  <span dir="ltr" id="hudFps">-- fps</span>
+  <span dir="ltr" id="hudScale">--</span>
+</div>
+
+<main id="top">
+
+  <section class="panel panel--hero">
+    <div class="panel__in">
+      <p class="kicker" data-reveal>WebGL 2 · GLSL مكتوب باليد</p>
+      <h1 class="brandmark" data-reveal>سَرَاب</h1>
+      <p class="line" data-reveal>مشهدٌ صحراويّ يُرسَم من جديد في كلّ إطار.</p>
+      <p class="body" data-reveal>
+        لا صورة، لا فيديو، لا موديل جاهز. الكثبان معادلات ضجيج، والشمس اتجاه واحد،
+        والغبار طبقات تُجمَع في الهواء. كل ما تراه هنا مكتوب في شيدر واحد داخل ثلاثة ملفات.
+      </p>
+      <ul class="specs" data-reveal>
+        <li><b>٠</b><span>مكتبة خارجية</span></li>
+        <li><b>١</b><span>شيدر لكل المشهد</span></li>
+        <li><b>٣</b><span>ملفات فقط</span></li>
+      </ul>
+      <p class="hint" data-reveal><span>انزل لتدخل المشهد</span><i></i></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__in">
+      <p class="num" data-reveal>٠١</p>
+      <h2 class="poem" data-poem>الرَّملُ يَحفَظُ ما لا تَحفَظُ الأَسماء</h2>
+      <p class="body" data-reveal>
+        المنحدرات التي تراها ليست صورة مكرّرة. كل تلة تُحسَب عند كل إطار من ضجيج رياضي
+        متعدد الطبقات، فالكثبان تتبدّل أمامك بدل أن تنزلق كما في خلفية فيديو.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__in">
+      <p class="num" data-reveal>٠٢</p>
+      <h2 class="poem" data-poem>كُلُّ خُطوَةٍ تَمحو خُطوَةً قَبلَها</h2>
+      <p class="body" data-reveal>
+        التمرير يدفع الكاميرا إلى الأمام داخل الحقل، لا يحرّك الصفحة وحدها.
+        ما تقطعه في الشاشة هو نفسه ما يُقطَع في المشهد، وبنفس النسبة.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__in">
+      <p class="num" data-reveal>٠٣</p>
+      <h2 class="poem" data-poem>الشَّمسُ لا تَغرُب، بَل تَتَراجَع</h2>
+      <p class="body" data-reveal>
+        شمس منخفضة على ٥ درجات فوق الأفق، ضوء يمرّ في غبار كثيف، ولمعان على حِدّة الحبيبات.
+        كل هذا محسوب في نفس الشيدر، لا مرشّح موضوع على صورة.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__in">
+      <p class="num" data-reveal>٠٤</p>
+      <h2 class="poem" data-poem>وما رَأَيتَهُ لَم يَكُن مَكانًا</h2>
+      <p class="body" data-reveal>
+        اسحب بإصبعك أو بالماوس: الرمل يتناثر والكاميرا تميل معك. لا يوجد مكان حقيقي هنا،
+        ولا خريطة، ولا صورة أرضية التُقطت في صحراء.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel panel--tech">
+    <div class="panel__in">
+      <p class="kicker" data-reveal>تحت الغطاء</p>
+      <h2 class="h2" data-reveal>ما يجري فعلاً</h2>
+      <dl class="tech">
+        <div data-reveal>
+          <dt>WebGL 2 · GLSL ES 3.0</dt>
+          <dd>شيدر واحد يرسم السماء والرمل والضوء والغبار معًا، بلا أي مكتبة رسم.</dd>
+        </div>
+        <div data-reveal>
+          <dt>٣ ملفات فقط</dt>
+          <dd>HTML وCSS وJS. لا خطوط من سيرفر خارجي، ولا صور، ولا فيديو.</dd>
+        </div>
+        <div data-reveal>
+          <dt>الخطوط داخل الصفحة</dt>
+          <dd>Amiri وIBM Plex Sans Arabic مضمّنتان داخل الملف نفسه بصيغة base64.</dd>
+        </div>
+        <div data-reveal>
+          <dt>جودة تتكيّف</dt>
+          <dd>لو صار الإطار بطيئًا تنخفض دقة الرسم وعدد خطوات التتبع تلقائيًا، بدل أن يتجمّد المشهد.</dd>
+        </div>
+      </dl>
+      <p class="body body--small" data-reveal id="perfNote">
+        القياس الحي يظهر في الزاوية: عدد الإطارات في الثانية ومقياس الدقة الحالي.
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <p>صفحة عرض تصميم بُنيت بالكامل بالذكاء الاصطناعي. الشيدر والكود والنص العربي من إنشاء الوكيل، بلا أصول خارجية.</p>
+  <p class="ftr__meta" dir="ltr">SARAB — design demo · 2026</p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
