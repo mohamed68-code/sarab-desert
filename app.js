@@ -236,11 +236,11 @@
   /* ---------- الجودة ---------- */
   var q = {
     scale: isSmall ? 1.0 : 0.9,
-    min: 0.62,
+    min: 0.55,
     max: 1.0,
-    steps: isSmall ? 92 : 120,
-    minSteps: 34,
-    maxSteps: isSmall ? 64 : 120
+    steps: isSmall ? 72 : 96,
+    minSteps: 30,
+    maxSteps: isSmall ? 56 : 96
   };
   var frozen = false;
 
