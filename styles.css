@@ -79,10 +79,10 @@ main{position:relative;z-index:2}
 
 .kicker{font-size:12px;color:var(--gold);letter-spacing:.02em}
 .brandmark{
-  font-family:"Amiri",serif;font-size:clamp(50px,10.5vw,110px);line-height:1.05;margin:10px 0 0;letter-spacing:0;
+  font-family:"Amiri",serif;font-size:clamp(44px,8.6vw,92px);line-height:1.12;margin:10px 0 0;letter-spacing:0;
   background:linear-gradient(178deg,#fff4de 6%,var(--gold-2) 34%,var(--gold) 66%,#9a6320 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 26px 60px rgba(233,169,79,.28));
+
 }
 .line{font-family:"Amiri",serif;font-size:clamp(21px,3.1vw,34px);line-height:1.4;margin-top:12px;color:var(--cream)}
 .body{max-width:56ch;margin-top:16px;font-size:clamp(14.5px,1.6vw,17px);line-height:1.95;color:var(--muted);font-weight:400}
