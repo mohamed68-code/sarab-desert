@@ -125,7 +125,7 @@
     '    float d = p.y - tLQ(p.xz);',
     '    if(d < 0.009 + 0.0012*t){ hit = true; break; }',
     '    tPrev = t;',
-    '    t += max(d*0.48, 0.07);',
+    '    t += clamp(d*0.42, 0.035, 0.45 + t*0.006);',
     '    if(t > 240.0) break;',
     '    if(rd.y > 0.03 && t > 90.0) break;',
     '  }',
@@ -237,8 +237,8 @@
     scale: isSmall ? 1.0 : 0.9,
     min: 0.62,
     max: 1.0,
-    steps: isSmall ? 64 : 96,
-    minSteps: 26,
+    steps: isSmall ? 92 : 120,
+    minSteps: 34,
     maxSteps: isSmall ? 64 : 120
   };
   var frozen = false;
