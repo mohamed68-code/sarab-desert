@@ -196,12 +196,13 @@
   /* ---------- الجودة ---------- */
   var q = {
     scale: isSmall ? 0.62 : 0.9,
-    min: 0.42,
+    min: 0.55,
     max: isSmall ? 0.8 : 1.0,
     steps: isSmall ? 52 : 96,
-    minSteps: 32,
+    minSteps: 22,
     maxSteps: isSmall ? 64 : 120
   };
+  var frozen = false;
 
   function resize() {
     var w = Math.max(1, window.innerWidth);
@@ -230,6 +231,7 @@
   }
   readScroll();
   window.addEventListener('scroll', readScroll, { passive: true });
+  window.addEventListener('scroll', function () { if (frozen) staticFrame(); }, { passive: true });
 
   window.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'touch') return;
@@ -324,6 +326,13 @@
   function adapt() {
     var st = stats();
     var changed = false;
+    if (st.avg > 38 && q.scale <= q.min + 0.001 && q.steps <= q.minSteps + 1 && !frozen) {
+      // الجهاز أبطأ من أن يحمل الحركة: نثبّت المشهد ونعيد رسمه عند التمرير فقط
+      frozen = true;
+      cancelAnimationFrame(rafId);
+      if (hudFps) hudFps.textContent = 'وضع ثابت';
+      return;
+    }
     if (st.avg > 26 && q.scale > q.min) {
       q.scale = Math.max(q.min, q.scale * 0.82);
       q.steps = Math.max(q.minSteps, q.steps - 8);
@@ -338,8 +347,9 @@
 
   window.__sarab = { avgMs: 0, fps: 0, p95: 0, scale: q.scale, steps: q.steps, frames: 0, adaptive: !reduce };
 
+  var rafId = 0;
   function frame(now) {
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
     var dt = Math.min(120, now - last);
     last = now;
 
