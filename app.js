@@ -387,7 +387,7 @@
       avgMs: +avg.toFixed(2), fps: +fps.toFixed(1), p95: st ? +st.p95.toFixed(2) : 0,
       scale: +q.scale.toFixed(2), steps: q.steps, frames: frames, frozen: frozen
     };
-    if (hudFps) hudFps.textContent = fps ? Math.round(fps) + ' fps' : '— fps';
+    if (hudFps && !reduce && !frozen) hudFps.textContent = fps ? Math.round(fps) + ' fps' : '— fps';
     if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
   }
 
