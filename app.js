@@ -284,6 +284,7 @@
       var y = window.scrollY || 0;
       if (y > 90 && y > lastY + 2) hdr.classList.add('is-hidden');
       else if (y < lastY - 2 || y < 90) hdr.classList.remove('is-hidden');
+      if (y > 90) hdr.classList.add('is-scrolled'); else hdr.classList.remove('is-scrolled');
       lastY = y;
     }, { passive: true });
   }
