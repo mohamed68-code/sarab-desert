@@ -414,10 +414,15 @@
 
     var io2 = new IntersectionObserver(function (es) {
       es.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('is-in'); io2.unobserve(en.target); }
+        if (!en.isIntersecting) return;
+        var poem = en.target.hasAttribute('data-poem') ? en.target : en.target.querySelector('[data-poem]');
+        if (poem) poem.classList.add('is-in');
+        io2.unobserve(en.target);
       });
-    }, { rootMargin: '0px 0px -22% 0px', threshold: 0.2 });
-    document.querySelectorAll('[data-poem]').forEach(function (el) { io2.observe(el); });
+    }, { rootMargin: '0px 0px -18% 0px', threshold: 0.25 });
+    document.querySelectorAll('[data-poem]').forEach(function (el) {
+      io2.observe(el.closest('.panel') || el);
+    });
   } else {
     document.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('in'); });
     document.querySelectorAll('[data-poem]').forEach(function (el) { el.classList.add('is-in'); });
