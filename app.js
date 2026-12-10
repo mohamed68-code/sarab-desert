@@ -276,6 +276,18 @@
   window.addEventListener('scroll', readScroll, { passive: true });
   window.addEventListener('scroll', function () { if (frozen) staticFrame(); }, { passive: true });
 
+  /* ---------- الهيدر: يختفي عند النزول ويعود عند الصعود ---------- */
+  var hdr = document.querySelector('.hdr');
+  var lastY = window.scrollY || 0;
+  if (hdr) {
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY || 0;
+      if (y > 90 && y > lastY + 2) hdr.classList.add('is-hidden');
+      else if (y < lastY - 2 || y < 90) hdr.classList.remove('is-hidden');
+      lastY = y;
+    }, { passive: true });
+  }
+
   window.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'touch') return;
     state.mxT = (e.clientX / window.innerWidth) * 2 - 1;
