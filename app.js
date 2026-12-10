@@ -1,0 +1,422 @@
+/* سَرَاب — مشهد صحراوي بالشيدر. WebGL 2 خام، بلا أي مكتبة. */
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('gl');
+  var sandCanvas = document.getElementById('sand');
+  var hudFps = document.getElementById('hudFps');
+  var hudScale = document.getElementById('hudScale');
+  var rail = document.getElementById('rail');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var isSmall = Math.min(window.innerWidth, window.innerHeight) < 620;
+
+  function ready() {
+    document.body.classList.remove('is-loading');
+    document.body.classList.add('is-ready');
+  }
+  function fail(reason) {
+    document.documentElement.classList.add('no-gl');
+    ready();
+    if (window.console && console.warn) console.warn('[sarab] fallback:', reason);
+  }
+
+  var gl = null;
+  try {
+    gl = canvas.getContext('webgl2', {
+      antialias: false, alpha: false, depth: false, stencil: false,
+      powerPreference: 'high-performance', preserveDrawingBuffer: false
+    });
+  } catch (e) { gl = null; }
+  if (!gl) { fail('webgl2 unavailable'); return; }
+
+  /* ---------- الشيدرات ---------- */
+  var VS = [
+    '#version 300 es',
+    'in vec2 aPos;',
+    'void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+
+  var FS = [
+    '#version 300 es',
+    'precision highp float;',
+    'out vec4 fragColor;',
+    'uniform vec2 uRes;',
+    'uniform float uTime;',
+    'uniform float uScroll;',
+    'uniform vec2 uMouse;',
+    'uniform float uSteps;',
+    '',
+    'const vec3 SUN = vec3(-0.3288, 0.0872, 0.9403);',
+    '',
+    'float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }',
+    'float vnoise(vec2 p){',
+    '  vec2 i = floor(p), f = fract(p);',
+    '  f = f*f*(3.0-2.0*f);',
+    '  float a = hash21(i), b = hash21(i+vec2(1.0,0.0)), c = hash21(i+vec2(0.0,1.0)), d = hash21(i+vec2(1.0,1.0));',
+    '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);',
+    '}',
+    'float fbm3(vec2 p){ float s=0.0,a=0.55; for(int i=0;i<3;i++){ s+=a*vnoise(p); p=p*2.03+vec2(3.7,1.3); a*=0.5; } return s; }',
+    'float fbm4(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.05+vec2(1.7,4.1); a*=0.5; } return s; }',
+    '',
+    'float tLQ(vec2 p){',
+    '  float w = fbm3(p*0.011);',
+    '  float ridge = sin(p.x*0.052 + w*7.5 + p.y*0.014);',
+    '  return ridge*1.85 + fbm3(p*0.036)*3.2;',
+    '}',
+    'float tHQ(vec2 p){',
+    '  float w = fbm4(p*0.011);',
+    '  float ridge = sin(p.x*0.052 + w*7.5 + p.y*0.014);',
+    '  float h = ridge*1.85 + fbm4(p*0.036)*3.2;',
+    '  return h + vnoise(p*0.42)*0.06;',
+    '}',
+    'vec3 normalAt(vec2 p, float e){',
+    '  float hl = tHQ(p-vec2(e,0.0)), hr = tHQ(p+vec2(e,0.0));',
+    '  float hd = tHQ(p-vec2(0.0,e)), hu = tHQ(p+vec2(0.0,e));',
+    '  return normalize(vec3(hl-hr, 2.0*e, hd-hu));',
+    '}',
+    '',
+    'void main(){',
+    '  vec2 uv = (gl_FragCoord.xy - 0.5*uRes)/uRes.y;',
+    '',
+    '  float shimAmt = 1.0 - smoothstep(0.0, 0.30, uv.y);',
+    '  uv.x += sin(uv.y*140.0 + uTime*2.2) * 0.0018 * shimAmt;',
+    '  uv.y += sin(uv.x*70.0 - uTime*1.7) * 0.0010 * shimAmt;',
+    '',
+    '  float travel = uScroll * 40.0;',
+    '  vec3 ro = vec3(uMouse.x*1.6, 2.5 + sin(uScroll*3.14159)*1.1, travel);',
+    '  vec3 fwd = normalize(vec3(uMouse.x*0.26, -0.055 + uMouse.y*0.07, 1.0));',
+    '  vec3 right = normalize(cross(vec3(0.0,1.0,0.0), fwd));',
+    '  vec3 up = cross(fwd, right);',
+    '  vec3 rd = normalize(fwd + uv.x*right*1.45 + uv.y*up*1.45);',
+    '',
+    '  float sunAmt = max(dot(rd, SUN), 0.0);',
+    '',
+    '  vec3 skyLo = vec3(1.02, 0.55, 0.24);',
+    '  vec3 skyHi = vec3(0.13, 0.11, 0.24);',
+    '  vec3 sky = mix(skyLo, skyHi, pow(clamp(rd.y*1.7, 0.0, 1.0), 0.62));',
+    '  sky += vec3(1.0,0.70,0.36) * (pow(sunAmt, 1400.0)*14.0 + pow(sunAmt, 70.0)*0.5 + pow(sunAmt, 6.0)*0.10);',
+    '  float ang = atan(rd.x, rd.z + 1e-4);',
+    '  float rayN = 0.55 + 0.45*sin(ang*70.0 + uTime*0.25)*sin(ang*23.0 - uTime*0.15);',
+    '  sky += vec3(1.0,0.62,0.30) * pow(sunAmt, 26.0) * 0.30 * rayN;',
+    '  float dLayer = fbm3(vec2(uv.x*2.2 + uTime*0.06, uv.y*7.0 - uTime*0.03));',
+    '  sky += vec3(1.0,0.72,0.45) * dLayer * 0.10 * (1.0 - smoothstep(0.0, 0.45, abs(uv.y+0.02)));',
+    '',
+    '  float t = 0.08; bool hit = false; vec3 p = ro;',
+    '  for(int i=0;i<160;i++){',
+    '    if(float(i) >= uSteps) break;',
+    '    p = ro + rd*t;',
+    '    float d = p.y - tLQ(p.xz);',
+    '    if(d < 0.02 + 0.0055*t){ hit = true; break; }',
+    '    t += max(d*0.62, 0.06);',
+    '    if(t > 170.0) break;',
+    '    if(rd.y > 0.03 && t > 60.0) break;',
+    '  }',
+    '',
+    '  vec3 col;',
+    '  if(hit){',
+    '    vec3 n = normalAt(p.xz, 0.10 + t*0.004);',
+    '    float rip = sin(p.x*2.3 + fbm3(p.xz*0.7)*3.0 + uTime*0.35) * 0.02 * exp(-t*0.02);',
+    '    n = normalize(n + vec3(rip, 0.0, rip*0.6));',
+    '    float dif = max(dot(n, SUN), 0.0);',
+    '    float sh = 1.0; float st = 0.35;',
+    '    for(int j=0;j<3;j++){',
+    '      vec3 q = p + SUN*st;',
+    '      sh = min(sh, clamp((q.y - tLQ(q.xz))*0.6 + 0.55, 0.0, 1.0));',
+    '      st *= 2.4;',
+    '    }',
+    '    vec3 sandA = vec3(0.96,0.70,0.44);',
+    '    vec3 sandB = vec3(0.42,0.21,0.12);',
+    '    vec3 albedo = mix(sandB, sandA, smoothstep(0.05, 0.95, dif));',
+    '    col = albedo * (0.22 + 1.55*dif) * sh;',
+    '    vec3 hv = normalize(SUN - rd);',
+    '    float spec = pow(max(dot(n,hv),0.0), 48.0);',
+    '    col += vec3(1.0,0.88,0.66) * spec * 1.1 * exp(-t*0.01);',
+    '    float drift = vnoise(p.xz*1.7 + vec2(uTime*0.7, uTime*0.25));',
+    '    col += vec3(1.0,0.80,0.55) * pow(drift, 10.0) * 0.6 * exp(-t*0.03);',
+    '    float fog = 1.0 - exp(-t*0.0165);',
+    '    vec3 hazeCol = mix(sky, vec3(1.05,0.72,0.42), 0.55);',
+    '    col = mix(col, hazeCol, clamp(fog, 0.0, 0.95));',
+    '    col += vec3(1.0,0.68,0.34) * pow(max(dot(n,SUN),0.0), 2.5) * 0.30 * smoothstep(0.05,0.55,fog);',
+    '  } else {',
+    '    col = sky;',
+    '  }',
+    '',
+    '  col *= 1.0 - 0.34*length(uv*vec2(0.72,0.95));',
+    '  col += (hash21(gl_FragCoord.xy + fract(uTime)*97.0) - 0.5) * 0.016;',
+    '  col = col / (col + vec3(0.92));',
+    '  col = pow(max(col, 0.0), vec3(0.92));',
+    '  fragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  function compile(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      var log = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error('shader: ' + log);
+    }
+    return s;
+  }
+
+  var prog;
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(prog));
+  } catch (err) {
+    fail(err.message);
+    return;
+  }
+  gl.useProgram(prog);
+
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var aPos = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  var U = {
+    res: gl.getUniformLocation(prog, 'uRes'),
+    time: gl.getUniformLocation(prog, 'uTime'),
+    scroll: gl.getUniformLocation(prog, 'uScroll'),
+    mouse: gl.getUniformLocation(prog, 'uMouse'),
+    steps: gl.getUniformLocation(prog, 'uSteps')
+  };
+
+  /* ---------- الجودة ---------- */
+  var q = {
+    scale: isSmall ? 0.62 : 0.9,
+    min: 0.42,
+    max: isSmall ? 0.8 : 1.0,
+    steps: isSmall ? 52 : 96,
+    minSteps: 32,
+    maxSteps: isSmall ? 64 : 120
+  };
+
+  function resize() {
+    var w = Math.max(1, window.innerWidth);
+    var h = Math.max(1, window.innerHeight);
+    canvas.width = Math.max(1, Math.round(w * q.scale));
+    canvas.height = Math.max(1, Math.round(h * q.scale));
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(U.res, canvas.width, canvas.height);
+    gl.uniform1f(U.steps, q.steps);
+  }
+  resize();
+
+  /* ---------- الحالة ---------- */
+  var state = {
+    scroll: 0, scrollTarget: 0,
+    mx: 0, my: 0, mxT: 0, myT: 0,
+    time: 0
+  };
+
+  function readScroll() {
+    var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    state.scrollTarget = Math.min(1, Math.max(0, window.scrollY / max));
+    if (rail) rail.style.width = (state.scrollTarget * 100).toFixed(2) + '%';
+  }
+  readScroll();
+  window.addEventListener('scroll', readScroll, { passive: true });
+
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    state.mxT = (e.clientX / window.innerWidth) * 2 - 1;
+    state.myT = (e.clientY / window.innerHeight) * 2 - 1;
+  }, { passive: true });
+
+  /* ---------- رمل يُنثَر بالسحب ---------- */
+  var sctx = sandCanvas ? sandCanvas.getContext('2d') : null;
+  var parts = [];
+  var MAXP = isSmall ? 110 : 190;
+
+  function sizeSand() {
+    if (!sctx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    sandCanvas.width = Math.round(window.innerWidth * dpr);
+    sandCanvas.height = Math.round(window.innerHeight * dpr);
+    sandCanvas.style.width = window.innerWidth + 'px';
+    sandCanvas.style.height = window.innerHeight + 'px';
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  sizeSand();
+
+  function burst(x, y, vx, vy, n) {
+    if (reduce || !sctx) return;
+    for (var i = 0; i < n && parts.length < MAXP; i++) {
+      parts.push({
+        x: x, y: y,
+        vx: vx * (0.35 + Math.random() * 0.9) + (Math.random() - 0.5) * 2.4,
+        vy: vy * (0.35 + Math.random() * 0.9) - Math.random() * 2.2,
+        life: 0.55 + Math.random() * 0.75,
+        age: 0,
+        r: 0.7 + Math.random() * 1.9
+      });
+    }
+  }
+
+  var drag = { active: false, x: 0, y: 0, lx: 0, ly: 0, t: 0 };
+  window.addEventListener('pointerdown', function (e) {
+    drag.active = true; drag.x = drag.lx = e.clientX; drag.y = drag.ly = e.clientY; drag.t = performance.now();
+  }, { passive: true });
+  window.addEventListener('pointerup', function () { drag.active = false; }, { passive: true });
+  window.addEventListener('pointercancel', function () { drag.active = false; }, { passive: true });
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') {
+      state.mxT = (e.clientX / window.innerWidth) * 2 - 1;
+      state.myT = (e.clientY / window.innerHeight) * 2 - 1;
+    }
+    if (!drag.active) return;
+    var now = performance.now();
+    var dt = Math.max(8, now - drag.t) / 1000;
+    var vx = (e.clientX - drag.lx) / dt * 0.06;
+    var vy = (e.clientY - drag.ly) / dt * 0.06;
+    var dist = Math.hypot(e.clientX - drag.lx, e.clientY - drag.ly);
+    if (dist > 2) burst(e.clientX, e.clientY, vx, vy, Math.min(9, Math.round(dist / 4) + 2));
+    drag.lx = e.clientX; drag.ly = e.clientY; drag.t = now;
+  }, { passive: true });
+
+  function drawSand(dt) {
+    if (!sctx) return;
+    sctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    if (!parts.length) return;
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.age += dt;
+      if (p.age > p.life) { parts.splice(i, 1); continue; }
+      p.vy += 24 * dt;
+      p.vx *= 0.985;
+      p.x += p.vx * dt * 60;
+      p.y += p.vy * dt * 60;
+      var a = 1 - p.age / p.life;
+      sctx.beginPath();
+      sctx.arc(p.x, p.y, p.r, 0, 6.2832);
+      sctx.fillStyle = 'rgba(255, 214, 160, ' + (a * 0.55).toFixed(3) + ')';
+      sctx.fill();
+    }
+  }
+
+  /* ---------- الحلقة ---------- */
+  var last = performance.now();
+  var frames = 0, acc = 0, samples = [], fpsShown = 0, adjustAt = 0;
+  var started = false;
+
+  function stats() {
+    if (!samples.length) return { avg: 16, p95: 16 };
+    var s = samples.slice().sort(function (a, b) { return a - b; });
+    var sum = 0;
+    for (var i = 0; i < s.length; i++) sum += s[i];
+    return { avg: sum / s.length, p95: s[Math.floor(s.length * 0.95)] };
+  }
+
+  function adapt() {
+    var st = stats();
+    var changed = false;
+    if (st.avg > 26 && q.scale > q.min) {
+      q.scale = Math.max(q.min, q.scale * 0.82);
+      q.steps = Math.max(q.minSteps, q.steps - 8);
+      changed = true;
+    } else if (st.avg < 13.5 && q.scale < q.max) {
+      q.scale = Math.min(q.max, q.scale * 1.06);
+      q.steps = Math.min(q.maxSteps, q.steps + 4);
+      changed = true;
+    }
+    if (changed) { resize(); samples.length = 0; }
+  }
+
+  window.__sarab = { avgMs: 0, fps: 0, p95: 0, scale: q.scale, steps: q.steps, frames: 0, adaptive: !reduce };
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(120, now - last);
+    last = now;
+
+    if (dt > 0 && dt < 100) {
+      frames++; acc += dt; samples.push(dt);
+      if (samples.length > 90) samples.shift();
+      if (frames % 30 === 0 && frames > 45 && now - adjustAt > 900) { adjustAt = now; adapt(); }
+    }
+
+    state.time += dt / 1000;
+    var k = 1 - Math.exp(-dt / 220);
+    state.scroll += (state.scrollTarget - state.scroll) * k;
+    state.mx += (state.mxT - state.mx) * (1 - Math.exp(-dt / 140));
+    state.my += (state.myT - state.my) * (1 - Math.exp(-dt / 140));
+
+    gl.uniform1f(U.time, state.time);
+    gl.uniform1f(U.scroll, state.scroll);
+    gl.uniform2f(U.mouse, state.mx, state.my);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    drawSand(dt / 1000);
+
+    if (!started) { started = true; ready(); }
+
+    if (frames % 30 === 0) {
+      var st = stats();
+      var fps = st.avg > 0 ? 1000 / st.avg : 0;
+      window.__sarab = { avgMs: +st.avg.toFixed(2), fps: +fps.toFixed(1), p95: +st.p95.toFixed(2), scale: +q.scale.toFixed(2), steps: q.steps, frames: frames };
+      if (hudFps) hudFps.textContent = Math.round(fps) + ' fps';
+      if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '% · ' + q.steps + ' steps';
+    }
+  }
+
+  function staticFrame() {
+    state.time = 2.4;
+    state.scroll = state.scrollTarget;
+    gl.uniform1f(U.time, state.time);
+    gl.uniform1f(U.scroll, state.scroll);
+    gl.uniform2f(U.mouse, state.mx, state.my);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!started) { started = true; ready(); }
+    if (hudFps) hudFps.textContent = 'وضع ثابت';
+    if (hudScale) hudScale.textContent = Math.round(q.scale * 100) + '%';
+  }
+
+  window.addEventListener('resize', function () {
+    resize(); sizeSand();
+    if (reduce) staticFrame();
+  });
+
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fail('context lost'); });
+
+  /* ---------- ظهور العناصر ---------- */
+  var io = null;
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.15 });
+    document.querySelectorAll('[data-reveal]').forEach(function (el) { io.observe(el); });
+
+    var io2 = new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('is-in'); io2.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -22% 0px', threshold: 0.2 });
+    document.querySelectorAll('[data-poem]').forEach(function (el) { io2.observe(el); });
+  } else {
+    document.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('in'); });
+    document.querySelectorAll('[data-poem]').forEach(function (el) { el.classList.add('is-in'); });
+  }
+
+  if (reduce) {
+    staticFrame();
+    var t = null;
+    window.addEventListener('scroll', function () {
+      clearTimeout(t);
+      t = setTimeout(staticFrame, 80);
+    }, { passive: true });
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
