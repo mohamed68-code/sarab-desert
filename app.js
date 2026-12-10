@@ -79,12 +79,13 @@
     '  vec2 uv = (gl_FragCoord.xy - 0.5*uRes)/uRes.y;',
     '',
     '  float shimAmt = 1.0 - smoothstep(0.0, 0.30, uv.y);',
-    '  uv.x += sin(uv.y*140.0 + uTime*2.2) * 0.0018 * shimAmt;',
-    '  uv.y += sin(uv.x*70.0 - uTime*1.7) * 0.0010 * shimAmt;',
+    '  uv.x += (vnoise(vec2(uv.y*46.0, uTime*1.5)) - 0.5) * 0.0060 * shimAmt;',
+    '  uv.y += (vnoise(vec2(uv.x*38.0 + 11.0, uTime*1.1)) - 0.5) * 0.0030 * shimAmt;',
     '',
     '  float travel = uScroll * 40.0;',
-    '  vec3 ro = vec3(uMouse.x*1.6, 2.5 + sin(uScroll*3.14159)*1.1, travel);',
-    '  vec3 fwd = normalize(vec3(uMouse.x*0.26, -0.055 + uMouse.y*0.07, 1.0));',
+    '  float groundY = tLQ(vec2(uMouse.x*1.6, travel)) * 0.72;',
+    '  vec3 ro = vec3(uMouse.x*1.6, groundY + 3.1 + sin(uScroll*3.14159)*1.2, travel);',
+    '  vec3 fwd = normalize(vec3(uMouse.x*0.26, -0.10 + uMouse.y*0.07, 1.0));',
     '  vec3 right = normalize(cross(vec3(0.0,1.0,0.0), fwd));',
     '  vec3 up = cross(fwd, right);',
     '  vec3 rd = normalize(fwd + uv.x*right*1.45 + uv.y*up*1.45);',
@@ -96,8 +97,8 @@
     '  vec3 sky = mix(skyLo, skyHi, pow(clamp(rd.y*1.7, 0.0, 1.0), 0.62));',
     '  sky += vec3(1.0,0.70,0.36) * (pow(sunAmt, 1400.0)*14.0 + pow(sunAmt, 70.0)*0.5 + pow(sunAmt, 6.0)*0.10);',
     '  float ang = atan(rd.x, rd.z + 1e-4);',
-    '  float rayN = 0.55 + 0.45*sin(ang*70.0 + uTime*0.25)*sin(ang*23.0 - uTime*0.15);',
-    '  sky += vec3(1.0,0.62,0.30) * pow(sunAmt, 26.0) * 0.30 * rayN;',
+    '  float streak = fbm3(vec2(ang*7.5, uTime*0.05));',
+    '  sky += vec3(1.0,0.62,0.30) * pow(sunAmt, 16.0) * 0.26 * (0.25 + 0.95*streak);',
     '  float dLayer = fbm3(vec2(uv.x*2.2 + uTime*0.06, uv.y*7.0 - uTime*0.03));',
     '  sky += vec3(1.0,0.72,0.45) * dLayer * 0.10 * (1.0 - smoothstep(0.0, 0.45, abs(uv.y+0.02)));',
     '',
@@ -124,16 +125,18 @@
     '      sh = min(sh, clamp((q.y - tLQ(q.xz))*0.6 + 0.55, 0.0, 1.0));',
     '      st *= 2.4;',
     '    }',
-    '    vec3 sandA = vec3(0.96,0.70,0.44);',
-    '    vec3 sandB = vec3(0.42,0.21,0.12);',
-    '    vec3 albedo = mix(sandB, sandA, smoothstep(0.05, 0.95, dif));',
-    '    col = albedo * (0.22 + 1.55*dif) * sh;',
+    '    vec3 sandA = vec3(0.98,0.74,0.47);',
+    '    vec3 sandB = vec3(0.50,0.28,0.16);',
+    '    vec3 albedo = mix(sandB, sandA, smoothstep(0.0, 0.75, dif));',
+    '    float hemi = 0.5 + 0.5*n.y;',
+    '    vec3 amb = mix(vec3(0.16,0.11,0.15), vec3(0.55,0.40,0.42), hemi);',
+    '    col = albedo * (amb*1.5 + dif*1.85) * sh;',
     '    vec3 hv = normalize(SUN - rd);',
     '    float spec = pow(max(dot(n,hv),0.0), 48.0);',
     '    col += vec3(1.0,0.88,0.66) * spec * 1.1 * exp(-t*0.01);',
     '    float drift = vnoise(p.xz*1.7 + vec2(uTime*0.7, uTime*0.25));',
     '    col += vec3(1.0,0.80,0.55) * pow(drift, 10.0) * 0.6 * exp(-t*0.03);',
-    '    float fog = 1.0 - exp(-t*0.0165);',
+    '    float fog = 1.0 - exp(-t*0.0115);',
     '    vec3 hazeCol = mix(sky, vec3(1.05,0.72,0.42), 0.55);',
     '    col = mix(col, hazeCol, clamp(fog, 0.0, 0.95));',
     '    col += vec3(1.0,0.68,0.34) * pow(max(dot(n,SUN),0.0), 2.5) * 0.30 * smoothstep(0.05,0.55,fog);',
@@ -408,6 +411,26 @@
     document.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('in'); });
     document.querySelectorAll('[data-poem]').forEach(function (el) { el.classList.add('is-in'); });
   }
+
+  window.__sarabAPI = {
+    renderAt: function (t, s) {
+      state.time = t;
+      if (typeof s === 'number') state.scroll = s;
+      gl.uniform1f(U.time, state.time);
+      gl.uniform1f(U.scroll, state.scroll);
+      gl.uniform2f(U.mouse, state.mx, state.my);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    bench: function (n) {
+      n = n || 24;
+      this.renderAt(0, 0.15); gl.finish();
+      var t0 = performance.now();
+      for (var i = 0; i < n; i++) this.renderAt(i * 0.016, 0.15 + (i / n) * 0.5);
+      gl.finish();
+      return (performance.now() - t0) / n;
+    },
+    info: function () { return { w: canvas.width, h: canvas.height, scale: q.scale, steps: q.steps }; }
+  };
 
   if (reduce) {
     staticFrame();
